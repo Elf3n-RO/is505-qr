@@ -1,0 +1,11 @@
+{
+  "name": "is505-qr",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node --test checks.test.mjs",
+    "build": "node build.mjs"
+  }
+}
