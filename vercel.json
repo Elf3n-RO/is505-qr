@@ -1,6 +1,6 @@
 {
   "installCommand": "npm ci --no-audit --no-fund --ignore-scripts",
-  "buildCommand": "npm test && npm run build",
+  "buildCommand": "npm test && npm run build && node server/check-ci.mjs",
   "outputDirectory": "dist",
   "headers": [
     {

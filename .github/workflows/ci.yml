@@ -26,7 +26,7 @@ jobs:
         run: |
           docker run -d --name pgcheck --network none -e POSTGRES_PASSWORD="$(openssl rand -hex 32)" postgres:17-alpine
           for i in {1..40}; do
-            if docker exec pgcheck pg_isready -U postgres; then break; fi
+            if docker exec pgcheck pg_isready -h 127.0.0.1 -U postgres; then break; fi
             sleep 1
           done
           docker exec pgcheck psql -v ON_ERROR_STOP=1 -U postgres -c 'create role anon nologin; create role authenticated nologin;'
