@@ -1,16 +1,13 @@
 {
   "name": "is505-qr",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "license": "MIT",
   "type": "module",
   "scripts": {
     "test": "node --test",
     "build": "node build.mjs",
-    "start": "node server/local.mjs"
+    "start": "node --env-file-if-exists=.env.local server/local.mjs"
   },
-  "dependencies": {
-    "sql.js": "1.17.0",
-    "@vercel/blob": "2.9.0"
-  }
+  "dependencies": {}
 }

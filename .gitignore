@@ -5,7 +5,7 @@ dist/
 *.log
 .DS_Store
 *.local
-
 .data/
-*.sqlite
-*.sqlite-*
+*.sqlite*
+supabase/.temp/
+supabase/.branches/

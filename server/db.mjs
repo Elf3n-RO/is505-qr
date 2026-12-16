@@ -1,44 +1,7 @@
-import initSqlJs from 'sql.js/dist/sql-wasm-inline.js'
-import {schema, validate} from './domain.mjs'
-import {readFile, mkdir, writeFile, rename} from 'node:fs/promises'
-import {join} from 'node:path'
-import {randomUUID} from 'node:crypto'
+import {schema,validate} from './domain.mjs'
 
-const engine = initSqlJs()
-const locks = new Map()
-const conflict = () => Object.assign(new Error('Hay cambios más recientes. Actualiza la página.'), {status: 409})
-const invalid = msg => Object.assign(new Error(msg), {status: 422})
-const root = process.env.DATA_DIR || '.data'
-
-async function readBytes(key) {
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
-    const {get} = await import('@vercel/blob')
-    const doc = await get(key, {access: 'private', useCache: false})
-    if (!doc) return {}
-    return {bytes: new Uint8Array(await new Response(doc.stream).arrayBuffer()), etag: doc.blob.etag}
-  }
-  if (process.env.VERCEL) throw new Error('Almacén privado pendiente')
-  try { return {bytes: await readFile(join(root, key))} }
-  catch (err) { if (err.code === 'ENOENT') return {}; throw err }
-}
-
-async function commit(key, data, etag) {
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
-    const {put} = await import('@vercel/blob')
-    try {
-      await put(key, Buffer.from(data), {access:'private', addRandomSuffix:false,
-        contentType:'application/vnd.sqlite3', ...(etag ? {allowOverwrite:true, ifMatch:etag} : {})})
-    } catch (e) {
-      if (/Precondition|already exists/i.test(e.name+' '+e.message)) throw conflict()
-      throw e
-    }
-    return
-  }
-  await mkdir(root, {recursive: true})
-  const tmp = join(root, randomUUID()+'.tmp')
-  await writeFile(tmp, data)
-  await rename(tmp, join(root, key))
-}
+const invalid = msg => Object.assign(new Error(msg),{status:422})
+const conflict = () => Object.assign(new Error('Se guardó otra versión. Actualiza la página.'),{status:409})
 
 function clean(input) {
   if (!input || typeof input !== 'object') throw invalid('Faltan datos.')
@@ -65,48 +28,24 @@ function clean(input) {
   return result
 }
 
-function readRows(db, table) {
-  const r = db.exec('SELECT * FROM "' + table + '" ORDER BY rowid')[0]
-  return r ? r.values.map(values => Object.fromEntries(r.columns.map((field,i) =>
-    [field, schema[table][field] === 'boolean' ? Boolean(values[i]) : values[i]]))) : []
+export async function workspace(id, change) {
+  if(!/^[a-f0-9]{64}$/.test(id)) throw invalid('Sesión inválida.')
+  if(change && (!Number.isSafeInteger(change.revision)||change.revision<0)) throw invalid('Falta la revisión.')
+  const query=change ? {expected:change.revision,payload:clean(change.data)} : {expected:null,payload:null}
+  const root=process.env.SUPABASE_URL?.replace(/\/+$/,'')
+  const key=process.env.SUPABASE_PUBLISHABLE_KEY
+  if(!root||!key)throw new Error('Falta configurar Supabase.')
+  const res=await fetch(root+'/rest/v1/rpc/is505_pase',{
+    method:'POST',
+    headers:{'Content-Type':'application/json',apikey:key,'x-workspace':id},
+    signal:AbortSignal.timeout(12000),body:JSON.stringify(query)
+  })
+  const result=await res.json()
+  if(res.status===409 || result?.conflict) throw conflict()
+  if(!res.ok){
+    if(/^2[23]/.test(result?.code)) throw invalid('Revisa los datos y las relaciones entre registros.')
+    throw new Error('Error de conexión a PostgreSQL.')
+  }
+  if(!Number.isSafeInteger(result?.revision))throw new Error('Respuesta de Supabase no válida.')
+  return result
 }
-
-async function transaction(key, change) {
-  const SQL=await engine
-  const {bytes,etag}=await readBytes(key)
-  const db = new SQL.Database(bytes)
-  try {
-    db.run('CREATE TABLE IF NOT EXISTS metadata (rev INTEGER NOT NULL)')
-    const rev = db.exec('SELECT rev FROM metadata')[0]?.values[0][0] ?? 0
-    if (change === undefined) {
-      return {revision:rev, data:rev ? Object.fromEntries(Object.keys(schema).map(t=>[t,readRows(db,t)])) : null}
-    }
-    if (change?.revision !== rev) throw conflict()
-    const data=clean(change.data)
-    db.run('BEGIN')
-    for(const [table, fields] of Object.entries(schema)) {
-      const names=Object.keys(fields)
-      const cols=names.map(name=>'"'+name+'" '+(fields[name]==='string'?'TEXT':fields[name]==='boolean'?'INTEGER':'REAL')+' NOT NULL'+(name==='id'?' PRIMARY KEY':''))
-      db.run('CREATE TABLE IF NOT EXISTS "'+table+'" ('+cols.join(',')+')')
-      db.run('DELETE FROM "'+table+'"')
-      const stmt=db.prepare('INSERT INTO "'+table+'" VALUES ('+names.map(()=>'?').join(',')+')')
-      try { for(const row of data[table]) stmt.run(names.map(k=>fields[k]==='boolean'?Number(row[k]):row[k])) }
-      finally { stmt.free() }
-    }
-    db.run('DELETE FROM metadata')
-    db.run('INSERT INTO metadata VALUES (?)',[rev+1])
-    db.run('COMMIT')
-    await commit(key,db.export(),etag)
-    return {revision:rev+1, data}
-  } finally { db.close() }
-}
-
-export function workspace(id, change) {
-  if (!/^[a-f0-9]{64}$/.test(id)) throw invalid('Sesión inválida.')
-  const key=id+'.sqlite'
-  const prev=locks.get(key) ?? Promise.resolve()
-  const next=prev.catch(()=>{}).then(()=>transaction(key,change))
-  locks.set(key,next)
-  return next.finally(()=>{ if (locks.get(key)===next) locks.delete(key) })
-}
-
