@@ -12,6 +12,7 @@
 * {box-sizing:border-box}
 [hidden] {display:none!important}
 body,h1,h2,h3,h4,p {margin:0}
+.security-note {margin-top:8px;color:#236b2f;font-size:.86rem;font-weight:650}
 h1,h2,h3,h4,strong {letter-spacing:-.025em}
 h1 {font-size:clamp(1.7rem,3vw,2.25rem);font-weight:720;line-height:1.15}
 h2 {font-size:clamp(1.42rem,2.2vw,1.88rem);line-height:1.17;overflow-wrap:anywhere}
@@ -191,4 +192,3 @@ canvas {max-width:100%;width:220px;image-rendering:pixelated}
   dialog::backdrop {background:white}
   .pass {break-inside:avoid}
 }
-
