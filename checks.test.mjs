@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Script} from 'node:vm'
-const html = readFileSync('index.html', 'utf8')
+const html = readFileSync('generador.html', 'utf8')
 const scripts = Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g), m => m[1])
 test('La interfaz contiene scripts válidos', () => {
   assert.ok(scripts.length > 0)
@@ -25,3 +25,4 @@ test('Dos textos distintos producen matrices QR distintas', () => {
   assert.notDeepEqual(encode('Hola'), encode('Mundo'))
   assert.match(html, /id="preview"/)
 })
+
