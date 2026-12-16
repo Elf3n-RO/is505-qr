@@ -3,7 +3,4 @@ services:
     build: .
     ports:
       - "127.0.0.1:8072:3000"
-    volumes:
-      - datos:/data
-volumes:
-  datos:
+    env_file: .env.local

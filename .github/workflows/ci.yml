@@ -22,3 +22,13 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: test -s dist/index.html
+      - name: Verificar PostgreSQL y aislamiento de datos
+        run: |
+          docker run -d --name pgcheck --network none -e POSTGRES_PASSWORD="$(openssl rand -hex 32)" postgres:17-alpine
+          for i in {1..40}; do
+            if docker exec pgcheck pg_isready -U postgres; then break; fi
+            sleep 1
+          done
+          docker exec pgcheck psql -v ON_ERROR_STOP=1 -U postgres -c 'create role anon nologin; create role authenticated nologin;'
+          docker exec -i pgcheck psql -v ON_ERROR_STOP=1 -U postgres < "$(ls supabase/migrations/*.sql)"
+          docker exec -i pgcheck psql -v ON_ERROR_STOP=1 -U postgres < supabase/tests/aislamiento.sql
