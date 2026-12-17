@@ -118,13 +118,18 @@ function render() {
   meter.setAttribute('aria-valuemax', String(info.capacity))
   meter.setAttribute('aria-valuenow', String(tickets.length))
   meter.firstElementChild.style.width = (100 * tickets.length / info.capacity) + '%'
+  const checkedIn = tickets.filter(ticket => ticket.checkedIn).length
+  const attendance = tickets.length ? Math.round(100 * checkedIn / tickets.length) : 0
+  get('attendance').textContent = checkedIn
+    ? `Asistencia confirmada: ${checkedIn} de ${tickets.length} (${attendance}%)`
+    : 'Aún no hay ingresos confirmados'
   get('issue').disabled = tickets.length >= info.capacity
   const stats = get('stats')
   stats.replaceChildren()
   for (const [key, name, count] of [
     ['ticket', 'Entradas emitidas', tickets.length],
     ['person', 'Cupos libres', info.capacity - tickets.length],
-    ['ok', 'Ingresos', tickets.filter(t => t.checkedIn).length]
+    ['ok', 'Ingresos', checkedIn]
   ]) {
     const item = el('div', 'stat ' + key)
     const value = el('div')
@@ -323,4 +328,3 @@ async function initialize() {
   }
 }
 initialize()
-
