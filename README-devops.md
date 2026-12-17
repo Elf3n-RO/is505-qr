@@ -24,4 +24,4 @@ El workflow `.github/workflows/ci-cd.yml` ejecuta pruebas, compilación y constr
 
 En GitHub configurar los secretos `VERCEL_TOKEN`, `VERCEL_ORG_ID` y `VERCEL_PROJECT_ID`. En Vercel configurar `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` como variables de producción. No guardar valores reales en Git.
 
-Para la demostración, crear una rama `main` a partir de `examen`, hacer commit de esta mejora, ejecutar `git push origin main` y seguir la ejecución de Actions hasta la URL pública.
+Para la demostración, usar `examen` como rama productiva, hacer commit de esta mejora, ejecutar `git push origin examen` y seguir la ejecución de Actions hasta la URL pública. En Vercel seleccionar `examen` como Production Branch.
